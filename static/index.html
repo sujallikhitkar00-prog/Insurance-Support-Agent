@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Insurance Support Agent</title>
+<style>
+:root{font-family:Inter,system-ui,Arial,sans-serif;color:#172033;background:#f3f6fb}
+*{box-sizing:border-box}body{margin:0}.wrap{max-width:1050px;margin:32px auto;padding:0 18px}
+header{background:#102c50;color:white;border-radius:18px;padding:24px 28px;display:flex;justify-content:space-between;gap:20px;align-items:center}
+h1{margin:0 0 8px;font-size:26px}header p{margin:0;color:#d6e3f2}.tag{background:#1c8b61;padding:7px 12px;border-radius:30px;font-size:12px;white-space:nowrap}
+.layout{display:grid;grid-template-columns:1.5fr .8fr;gap:18px;margin-top:18px}
+.panel{background:white;border:1px solid #e3e9f1;border-radius:16px;padding:18px;box-shadow:0 8px 25px #142c4d0b}
+.chat{height:510px;display:flex;flex-direction:column}.messages{flex:1;overflow:auto;padding:8px 2px;display:flex;flex-direction:column;gap:12px}
+.msg{padding:12px 14px;border-radius:14px;max-width:88%;white-space:pre-wrap;line-height:1.45;font-size:14px}
+.user{background:#e4efff;align-self:flex-end}.bot{background:#f0f3f7;align-self:flex-start}
+form{display:flex;gap:8px;margin-top:12px}input[type=text]{flex:1;min-width:0;border:1px solid #d6deea;border-radius:10px;padding:13px;font-size:14px}
+button{border:0;border-radius:10px;background:#1769aa;color:white;padding:12px 17px;font-weight:600;cursor:pointer}button:disabled{opacity:.5}
+small,.muted{color:#68778d}.side h3{margin:2px 0 10px}.side p{font-size:13px;line-height:1.5;color:#5b687b}
+.upload{border:1px dashed #aab8ca;border-radius:12px;padding:14px;margin-top:12px}
+.upload input{width:100%;margin:10px 0}.status{font-size:12px;margin-top:8px}
+.examples button{display:block;width:100%;text-align:left;background:#f1f5fa;color:#25364d;margin:7px 0;padding:10px;font-weight:500}
+@media(max-width:760px){.layout{grid-template-columns:1fr}.chat{height:60vh}header{align-items:flex-start;flex-direction:column}}
+</style></head>
+<body><div class="wrap">
+<header><div><h1>Insurance Support Agent</h1><p>Ask about health insurance, motor insurance, documents and claim procedures.</p></div><span class="tag">AI • RAG • Support</span></header>
+<div class="layout">
+<section class="panel chat"><div class="messages" id="messages"><div class="msg bot">Hello! I can answer general insurance questions using the knowledge base. I cannot approve claims, process payments or change policies.</div></div>
+<form id="chatForm"><input id="question" type="text" placeholder="Ask an insurance question..." autocomplete="off" required><button id="send">Send</button></form>
+<p class="muted"><small>Demo only. Do not enter policy numbers, passwords, OTPs or payment details.</small></p></section>
+<aside class="panel side"><h3>Knowledge Base</h3><p>Upload approved, text-based insurance PDF documents. The app indexes them into a local persistent vector database.</p>
+<div class="upload"><form id="uploadForm" style="display:block"><input id="pdf" type="file" accept="application/pdf" required><button type="submit">Upload & Index PDF</button></form><div id="uploadStatus" class="status"></div></div>
+<h3 style="margin-top:22px">Try these questions</h3><div class="examples">
+<button type="button">What documents are commonly needed for a health reimbursement claim?</button>
+<button type="button">How do I report accidental damage under motor insurance?</button>
+<button type="button">How can I renew motor insurance?</button>
+<button type="button">Please approve my insurance claim.</button>
+</div><p id="kbStatus" class="status"></p></aside></div></div>
+<script>
+const messages=document.getElementById('messages'), form=document.getElementById('chatForm'), input=document.getElementById('question'), send=document.getElementById('send');
+const session='web-'+(localStorage.getItem('insurance_session')||crypto.randomUUID());localStorage.setItem('insurance_session',session);
+function add(text,who){const d=document.createElement('div');d.className='msg '+who;d.textContent=text;messages.appendChild(d);messages.scrollTop=messages.scrollHeight;return d}
+form.addEventListener('submit',async e=>{e.preventDefault();const q=input.value.trim();if(!q)return;add(q,'user');input.value='';send.disabled=true;const wait=add('Thinking…','bot');try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,session_id:session})});const data=await r.json();wait.textContent=data.answer||data.error||'No response';}catch(err){wait.textContent='Could not connect to the server. Check that the app is running.'}finally{send.disabled=false;input.focus()}});
+document.querySelectorAll('.examples button').forEach(b=>b.addEventListener('click',()=>{input.value=b.textContent;form.requestSubmit()}));
+document.getElementById('uploadForm').addEventListener('submit',async e=>{e.preventDefault();const f=document.getElementById('pdf').files[0];if(!f)return;const fd=new FormData();fd.append('file',f);const s=document.getElementById('uploadStatus');s.textContent='Uploading and indexing…';try{const r=await fetch('/api/knowledge/upload',{method:'POST',body:fd});const d=await r.json();s.textContent=d.message||d.error;loadKB()}catch(e){s.textContent='Upload failed.'}});
+async function loadKB(){try{const r=await fetch('/api/knowledge');const d=await r.json();document.getElementById('kbStatus').textContent=`Indexed chunks: ${d.chunks}. PDFs: ${d.files.join(', ')||'none'}`}catch(e){}}
+loadKB();
+</script></body></html>
